@@ -1,8 +1,6 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Torre de control</title><meta name="theme-color" content="#15161a">
-<style>*{box-sizing:border-box;margin:0;padding:0}body{font:16px/1.45 system-ui,sans-serif;background:#e7eaee;color:#15161a}header{background:#ffcd00;padding:14px;display:flex;justify-content:space-between;align-items:center}header h1{font-size:20px}header a{color:#15161a}
-nav{display:flex;background:#15161a;position:sticky;top:0}nav[hidden]{display:none}nav button{flex:1;background:none;border:0;color:#fff;padding:13px 4px;font:inherit}nav button.on{background:#0a2463;color:#ffcd00}
-main{max-width:640px;margin:auto;padding:14px}label{display:block;margin-bottom:12px;font-weight:600;font-size:14px}input,select,textarea{display:block;width:100%;font:400 16px/1.5 system-ui;padding:10px;margin-top:4px;border:1px solid #9aa1ad;border-radius:6px;background:#fff;color:inherit}textarea{resize:vertical}
-label.c{display:flex;gap:10px;align-items:center}label.c input{width:20px;height:20px;margin:0}main button{display:block;width:100%;padding:13px;margin-top:8px;border-radius:6px;border:1px solid #15161a;background:none;font:600 16px system-ui}main button.p{background:#0a2463;border-color:#0a2463;color:#fff}
-.ev{background:#fff;padding:10px 12px;border-radius:6px;margin-bottom:6px}.ev small{display:block;color:#5b6270}.ev.urg{border-left:6px solid #d7372f}figure{background:#fff;padding:8px;border-radius:8px;margin:12px 0}img{width:100%;display:block}
-#av{position:fixed;left:14px;right:14px;bottom:16px;background:#15161a;color:#fff;padding:13px;border-radius:8px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}#av.ver{opacity:1}</style></head><body>
-<header><h1>Torre de control</h1><a href="./">Ver la app</a></header><nav id="nav" hidden><button data-v="dias">Días</button><button data-v="cartas">Cartas</button><button data-v="actividad">Actividad</button><button data-v="fotos">Fotos</button></nav><main id="v"></main><div id="av" role="status"></div><script src="admin.js"></script></body></html>
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Torre de control</title><meta name="theme-color" content="#0a1540">
+<link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="admin.css"></head><body>
+<header><div><h1>Torre de control</h1><p id="hoy"></p></div><a href="./">Ver la app</a></header>
+<main id="v"></main>
+<nav id="nav" hidden><button data-v="dias">Días</button><button data-v="cartas">Cartas</button><button data-v="actividad">Actividad</button><button data-v="fotos">Fotos</button></nav>
+<div id="av" role="status"></div><script src="flags.js"></script><script src="admin.js"></script></body></html>

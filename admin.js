@@ -6,43 +6,104 @@ const guardar=()=>{try{localStorage.setItem('sesion',JSON.stringify(S))}catch(e)
 async function auth(tipo,body){const r=await fetch(URL_+'/auth/v1/token?grant_type='+tipo,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
  const j=await r.json();if(!r.ok)throw new Error('Usuario o clave no coinciden');S={token:j.access_token,refresh:j.refresh_token,vence:Date.now()+(j.expires_in-60)*1000,uid:j.user.id};guardar()}
 async function api(ruta,op={}){if(Date.now()>S.vence)await auth('refresh_token',{refresh_token:S.refresh});
- const r=await fetch(URL_+ruta,{...op,headers:{apikey:KEY,Authorization:'Bearer '+S.token,'Content-Type':'application/json',...op.headers}});
+ const r=await fetch(URL_+ruta,{...op,headers:{apikey:KEY,Authorization:'Bearer '+S.token,...(op.body instanceof Blob?{}:{'Content-Type':'application/json'}),...op.headers}});
  if(!r.ok)throw new Error('Error '+r.status);const t=await r.text();return t?JSON.parse(t):null}
 // devuelve las filas tocadas: si no toco ninguna, no se guardo
 async function escribir(q,metodo,datos){const r=await api('/rest/v1/'+q,{method:metodo,headers:{Prefer:'return=representation'},body:datos&&JSON.stringify(datos)});if(!r||!r.length)throw new Error('No se guardó');return r}
-const aviso=t=>{$('av').textContent=t;$('av').className='ver';clearTimeout(aviso.t);aviso.t=setTimeout(()=>$('av').className='',2500)};
-const intento=f=>async()=>{try{await f()}catch(e){aviso(e.message)}};
-const campo=(id,n,v,area)=>'<label>'+n+(area?'<textarea id="'+id+'" rows="'+area+'">'+esc(v)+'</textarea>':'<input id="'+id+'" value="'+esc(v)+'">')+'</label>';
+const aviso=(t,tipo='')=>{$('av').textContent=t;$('av').className='ver '+tipo;clearTimeout(aviso.t);aviso.t=setTimeout(()=>$('av').className=tipo,2600)};
+const intento=f=>async e=>{const b=e&&e.currentTarget;if(b&&b.tagName==='BUTTON')b.disabled=true;try{await f(e)}catch(x){aviso(x.message==='Failed to fetch'?'Sin conexión, no se guardó':x.message,'mal')}finally{if(b&&b.tagName==='BUTTON')b.disabled=false}};
+const campo=(id,n,v,area)=>'<label class="f">'+n+(area?'<textarea id="'+id+'" rows="'+area+'">'+esc(v)+'</textarea>':'<input id="'+id+'" value="'+esc(v)+'">')+'</label>';
 const val=id=>$(id).value.trim();
+const hoySV=()=>new Date(Date.now()-6*3600e3).toISOString().slice(0,10);
+const fechaC=f=>new Date(f+'T12:00').toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric'});
+const bandera=d=>'<img alt="" src="'+BAND[d-1]+'">';
 
-let DIAS=[],ANIMOS=[],sel=1,carta=null;
-async function dias(){DIAS=await api('/rest/v1/dias?select=*&order=dia');pintaDia()}
-function pintaDia(){const d=DIAS.find(x=>x.dia===sel);if(!d){$('v').innerHTML='<p>No hay días cargados</p>';return}
- $('v').innerHTML='<label>Día<select id="s">'+DIAS.map(x=>'<option value="'+x.dia+'"'+(x.dia===sel?' selected':'')+'>'+x.dia+' enero · '+esc(x.pais)+'</option>').join('')+'</select></label>'
- +campo('texto','Tu mensaje',d.texto,10)+campo('nota','Dato (opcional)',d.nota,3)+campo('pais','País',d.pais)+campo('codigo','Código de vuelo',d.codigo)+campo('idioma','Idioma',d.idioma)+campo('frase','Te amo',d.frase)+campo('pronun','Cómo se pronuncia',d.pronun)+'<button class="p" id="g">Guardar día</button>';
- $('s').onchange=e=>{sel=+e.target.value;pintaDia()};
- $('g').onclick=intento(async()=>{const n={};['texto','nota','pais','codigo','idioma','frase','pronun'].forEach(k=>n[k]=val(k)||null);const r=await escribir('dias?dia=eq.'+sel,'PATCH',n);Object.assign(d,r[0]);aviso('Día '+sel+' guardado')})}
-async function cartas(){ANIMOS=await api('/rest/v1/animos?select=*&order=orden');pintaCarta()}
-function pintaCarta(){const nueva=carta==='nueva',a=nueva?{grupo:ANIMOS[0]?.grupo,titulo:'',textos:[],libre:false}:ANIMOS.find(x=>x.orden===carta)||ANIMOS[0];if(!a)return;if(!nueva)carta=a.orden;
- const grupos=[...new Set(ANIMOS.map(x=>x.grupo))];
- $('v').innerHTML='<label>Carta<select id="s">'+ANIMOS.map(x=>'<option value="'+x.orden+'"'+(x.orden===carta?' selected':'')+'>'+esc(x.titulo)+'</option>').join('')+'<option value="nueva"'+(nueva?' selected':'')+'>+ Carta nueva</option></select></label>'
- +'<label>Sección<select id="gr">'+grupos.map(g=>'<option'+(g===a.grupo?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'+campo('ti','Título del botón',a.titulo)
- +campo('tx','Mensajes (dejá una línea en blanco entre uno y otro)',a.textos.join('\n\n'),14)+'<label class="c"><input type="checkbox" id="li"'+(a.libre?' checked':'')+'> Siempre abierta, sin esperar turno</label><button class="p" id="g">Guardar carta</button>'+(nueva?'':'<button id="del">Borrar esta carta</button>');
- $('s').onchange=e=>{carta=e.target.value==='nueva'?'nueva':+e.target.value;pintaCarta()};
- $('g').onclick=intento(async()=>{const d={grupo:val('gr'),titulo:val('ti'),libre:$('li').checked,textos:val('tx').split(/\n\s*\n/).map(t=>t.trim()).filter(Boolean)};if(!d.titulo||!d.textos.length)return aviso('Falta el título o el mensaje');
-  if(nueva){d.orden=Math.max(0,...ANIMOS.map(x=>x.orden))+1;await escribir('animos','POST',d);carta=d.orden}else await escribir('animos?orden=eq.'+carta,'PATCH',d);await cartas();aviso('Carta guardada')});
- if(!nueva)$('del').onclick=intento(async()=>{if(!confirm('¿Borrar "'+a.titulo+'"? No se puede deshacer'))return;await escribir('animos?orden=eq.'+a.orden,'DELETE');carta=null;await cartas();aviso('Carta borrada')})}
-async function actividad(){const L=await api('/rest/v1/eventos?select=*&order=creado.desc&limit=200'),T={dia:'Abrió el día',animo:'Eligió',aviso:'Pide que la busqués',foto:'Subió foto'};
- $('v').innerHTML=L.map(e=>'<p class="ev'+(e.tipo==='aviso'?' urg':'')+'"><small>'+new Date(e.creado).toLocaleString('es-SV',{dateStyle:'medium',timeStyle:'short'})+'</small>'+(T[e.tipo]||esc(e.tipo))+' '+esc(e.detalle)+'</p>').join('')||'<p>Todavía nada</p>'}
+// cambios sin guardar: se pregunta antes de salir
+let sucio=false;
+const salir=()=>!sucio||confirm('Tenés cambios sin guardar. ¿Salir sin guardarlos?');
+addEventListener('beforeunload',e=>{if(sucio){e.preventDefault();e.returnValue=''}});
+function marcar(v){sucio=v;const p=$('est');if(p){p.textContent=v?'Cambios sin guardar':'Todo guardado';p.className=v?'sucio':''}}
+function pinta(h){$('v').innerHTML=h;scrollTo(0,0)}
+const pie=(txt,extra='')=>'<div class="guardar"><p id="est">Todo guardado</p><button class="btn p" id="g">'+txt+'</button></div>'+extra;
+
+/* ---------- dias ---------- */
+let DIAS=[],ANIMOS=[];
+const cargarDias=async()=>DIAS=await api('/rest/v1/dias?select=*&order=dia');
+async function dias(){await cargarDias();rejilla()}
+function rejilla(){sucio=false;const h=hoySV();
+ if(!DIAS.length)return pinta('<p class="vacio">No hay días cargados</p>');
+ pinta('<div><h2>Los 31 destinos</h2><p class="ayuda">Tocá un día para editar lo que ella va a leer</p><div class="dias">'+DIAS.map(d=>'<button data-d="'+d.dia+'" class="'+(d.fecha===h?'hoy':d.fecha<h?'paso':'')+'">'+bandera(d.dia)+d.dia+'<small>'+esc(d.pais)+'</small></button>').join('')+'</div></div>');
+ $('v').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>editorDia(+b.dataset.d))}
+const CAMPOS=['texto','nota','pais','codigo','idioma','frase','pronun'];
+function editorDia(n){const d=DIAS.find(x=>x.dia===n);
+ pinta('<div class="editor"><div class="barra"><button id="vol">‹ Todos</button><b>'+n+' de enero</b><span><button id="ant" aria-label="Día anterior"'+(n===1?' disabled':'')+'>‹</button> <button id="sig" aria-label="Día siguiente"'+(n===31?' disabled':'')+'>›</button></span></div>'
+ +'<div class="previa">'+bandera(n)+'<b id="pf"></b><span id="pp"></span><p id="pt"></p></div>'
+ +campo('texto','Tu mensaje',d.texto,9)+'<span class="cont" id="cn"></span>'+campo('nota','Dato curioso (opcional)',d.nota,3)
+ +'<details><summary>Datos del destino</summary>'+campo('pais','País',d.pais)+campo('frase','Cómo se escribe "te amo"',d.frase)+campo('pronun','Cómo se pronuncia',d.pronun)+campo('idioma','Idioma',d.idioma)+campo('codigo','Código de aeropuerto',d.codigo)+'<p class="ayuda">La bandera va fija según el número de día</p></details>'
+ +pie('Guardar día')+'</div>');
+ const previa=()=>{$('pf').textContent=val('frase');$('pp').textContent=val('pais')+' · '+val('idioma');$('pt').textContent=val('texto');$('cn').textContent=val('texto').length+' letras'};
+ previa();marcar(false);CAMPOS.forEach(k=>$(k).oninput=()=>{previa();marcar(true)});
+ $('vol').onclick=()=>{if(salir())rejilla()};$('ant').onclick=()=>{if(salir())editorDia(n-1)};$('sig').onclick=()=>{if(salir())editorDia(n+1)};
+ $('g').onclick=intento(async()=>{if(!val('texto')||!val('frase')||!val('pais'))return aviso('El mensaje, el país y el te amo no pueden quedar vacíos','mal');
+  const o={};CAMPOS.forEach(k=>o[k]=val(k)||(k==='nota'?null:''));const r=await escribir('dias?dia=eq.'+n,'PATCH',o);Object.assign(d,r[0]);marcar(false);aviso('Día '+n+' guardado','ok')})}
+
+/* ---------- cartas ---------- */
+const cargarCartas=async()=>ANIMOS=await api('/rest/v1/animos?select=*&order=orden');
+async function cartas(){await cargarCartas();lista()}
+const grupos=()=>[...new Set(ANIMOS.map(a=>a.grupo))];
+function lista(){sucio=false;
+ pinta('<div class="lista"><h2>Cartas de "¿Cómo estás?"</h2><p class="ayuda">Cada carta puede tener varios mensajes, se van turnando</p><button class="btn am" id="nueva">+ Carta nueva</button>'
+ +grupos().map(g=>'<p class="grupo">'+esc(g)+'</p>'+ANIMOS.filter(a=>a.grupo===g).map(a=>'<button class="fila" data-o="'+a.orden+'"><span>'+esc(a.titulo)+'<small>'+a.textos.length+(a.textos.length===1?' mensaje':' mensajes')+(a.libre?', siempre abierta':'')+'</small></span><i>›</i></button>').join('')).join('')+'</div>');
+ $('nueva').onclick=()=>editorCarta(null);$('v').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>editorCarta(ANIMOS.find(a=>a.orden===+b.dataset.o)))}
+function editorCarta(a){const nueva=!a;a=a||{grupo:grupos()[0]||'CIELO DESPEJADO',titulo:'',textos:[''],libre:false};
+ pinta('<div><div class="barra"><button id="vol">‹ Cartas</button><b>'+(nueva?'Carta nueva':'Editar carta')+'</b><span></span></div>'
+ +campo('ti','Título que ella ve',a.titulo)+'<label class="f">Sección<select id="gr">'+(grupos().length?grupos():[a.grupo]).map(g=>'<option'+(g===a.grupo?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'
+ +'<label class="check"><input type="checkbox" id="li"'+(a.libre?' checked':'')+'><span>Siempre abierta, sin esperar turno</span></label><div id="ms"></div><button class="btn" id="mas">+ Otro mensaje</button>'
+ +pie('Guardar carta',nueva?'':'<button class="btn x" id="del">Borrar esta carta</button>')+'</div>');
+ const textos=()=>[...$('ms').querySelectorAll('textarea')].map(t=>t.value);
+ const msjs=l=>{$('ms').innerHTML=l.map((t,i)=>'<div class="msj"><header><span>Mensaje '+(i+1)+'</span>'+(l.length>1?'<button data-q="'+i+'">Quitar</button>':'')+'</header><textarea rows="5" aria-label="Mensaje '+(i+1)+'">'+esc(t)+'</textarea></div>').join('');
+  $('ms').querySelectorAll('textarea').forEach(t=>t.oninput=()=>marcar(true));
+  $('ms').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{if(!confirm('¿Quitar este mensaje?'))return;const x=textos();x.splice(+b.dataset.q,1);msjs(x);marcar(true)})};
+ msjs(a.textos);marcar(false);['ti','gr','li'].forEach(i=>$(i).oninput=()=>marcar(true));
+ $('mas').onclick=()=>{msjs([...textos(),'']);marcar(true);$('ms').querySelector('.msj:last-child textarea').focus()};
+ $('vol').onclick=()=>{if(salir())lista()};
+ $('g').onclick=intento(async()=>{const d={grupo:val('gr'),titulo:val('ti'),libre:$('li').checked,textos:textos().map(t=>t.trim()).filter(Boolean)};
+  if(!d.titulo||!d.textos.length)return aviso('Falta el título o el mensaje','mal');
+  if(nueva){d.orden=Math.max(0,...ANIMOS.map(x=>x.orden))+1;await escribir('animos','POST',d)}else await escribir('animos?orden=eq.'+a.orden,'PATCH',d);
+  sucio=false;await cartas();aviso('Carta guardada','ok')});
+ if(!nueva)$('del').onclick=intento(async()=>{if(!confirm('¿Borrar "'+a.titulo+'"? No se puede deshacer'))return;await escribir('animos?orden=eq.'+a.orden,'DELETE');sucio=false;await cartas();aviso('Carta borrada','ok')})}
+
+/* ---------- actividad ---------- */
+let EV=[],filtro='';
+async function actividad(){[EV]=await Promise.all([api('/rest/v1/eventos?select=*&order=creado.desc&limit=500'),cargarDias()]);feed()}
+function feed(){const T={ingreso:'Entró desde',releer:'Volvió a leer',voz:'Escuchó',vio:'Miró',guia:'Vio el recorrido:',dia:'Abrió',animo:'Eligió',aviso:'Pide que la busqués:',foto:'Subió una foto:'},L=EV.filter(e=>!filtro||e.tipo===filtro);
+ const det=e=>{if(!['dia','releer','voz'].includes(e.tipo))return esc(e.detalle);const d=DIAS.find(x=>x.dia===+e.detalle);return 'el día '+esc(e.detalle)+(d?', '+esc(d.pais):'')};
+ let ult='';
+ pinta('<div><h2>Actividad de ella</h2><p class="ayuda">'+(()=>{const u=EV.find(e=>e.tipo==='ingreso');return u?'Última entrada: '+new Date(u.creado).toLocaleString('es-SV',{dateStyle:'medium',timeStyle:'short'})+', '+esc(u.detalle):'Todavía no ha entrado'})()+'</p><div class="cifras"><div><b>'+new Set(EV.filter(e=>e.tipo==='dia').map(e=>e.detalle)).size+'</b><span>días abiertos</span></div><div><b>'+EV.filter(e=>e.tipo==='animo').length+'</b><span>cartas elegidas</span></div><div><b>'+EV.filter(e=>e.tipo==='aviso').length+'</b><span>veces te llamó</span></div></div>'
+ +'<div class="chips">'+[['','Todo'],['ingreso','Entradas'],['aviso','Te llama'],['animo','Ánimo'],['dia','Días'],['foto','Fotos']].map(([k,n])=>'<button data-f="'+k+'" class="'+(k===filtro?'on':'')+'">'+n+'</button>').join('')+'</div>'
+ +(L.map(e=>{const f=new Date(e.creado),dd=f.toLocaleDateString('es-SV',{weekday:'long',day:'numeric',month:'long'}),cab=dd!==ult?'<p class="grupo">'+esc(ult=dd)+'</p>':'';
+  return cab+'<div class="ev'+(e.tipo==='aviso'?' urg':'')+'"><time>'+f.toLocaleTimeString('es-SV',{hour:'numeric',minute:'2-digit'})+'</time><span>'+(T[e.tipo]||esc(e.tipo))+' '+det(e)+'</span></div>'}).join('')||'<p class="vacio">Todavía nada por aquí</p>')
+ +'<button class="btn" id="rec">Actualizar</button></div>');
+ $('v').querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filtro=b.dataset.f;feed()});$('rec').onclick=intento(async()=>{await actividad();aviso('Actualizado','ok')})}
+
+/* ---------- fotos ---------- */
+const reducir=f=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(ok,'image/jpeg',.8)};im.onerror=()=>no(new Error('No pude leer esa imagen'));im.src=URL.createObjectURL(f)});
 async function fotos(){const L=await api('/rest/v1/fotos?select=*&order=fecha.desc');
  const s=L.length?await api('/storage/v1/object/sign/fotos',{method:'POST',body:JSON.stringify({expiresIn:3600,paths:L.map(f=>f.ruta)})}):[];
- $('v').innerHTML='<p>Las fotos nuevas se suben desde el álbum de la app</p>'+L.map(f=>{const x=s.find(y=>y.path===f.ruta);return '<figure><img alt="" src="'+(x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:'')+'"><figcaption><b>'+esc(f.fecha)+'</b> '+esc(f.frase)+'</figcaption><button data-id="'+f.id+'">Quitar del álbum</button></figure>'}).join('');
- document.querySelectorAll('[data-id]').forEach(b=>b.onclick=intento(async()=>{if(!confirm('¿Quitar esta foto del álbum?'))return;await escribir('fotos?id=eq.'+b.dataset.id,'DELETE');await fotos()}))}
+ pinta('<div><h2>Álbum de los dos</h2><p class="ayuda">Si la fecha es un día de enero, la foto también sale en ese destino</p>'+campo('fr','Frase del recuerdo','')+'<label class="f">Fecha<input type="date" id="fe" value="'+hoySV()+'"></label><label class="btn am">Elegir foto y subirla<input type="file" accept="image/*" id="ar" hidden></label>'
+ +(L.length?'<div class="fotos">'+L.map(f=>{const x=s.find(y=>y.path===f.ruta);return '<figure><img alt="" src="'+(x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:'')+'"><b>'+esc(fechaC(f.fecha))+'</b>'+esc(f.frase)+'<br><button data-id="'+f.id+'">Quitar del álbum</button></figure>'}).join('')+'</div>':'<p class="vacio" style="margin-top:16px">Todavía no hay fotos</p>')+'</div>');
+ $('ar').onchange=intento(async()=>{const f=$('ar').files[0];if(!f)return;aviso('Subiendo...');const ruta=S.uid+'/'+Date.now()+'.jpg';
+  await api('/storage/v1/object/fotos/'+ruta,{method:'POST',body:await reducir(f),headers:{'Content-Type':'image/jpeg'}});
+  await escribir('fotos','POST',{fecha:$('fe').value||hoySV(),frase:val('fr'),ruta});await fotos();aviso('Foto subida','ok')});
+ $('v').querySelectorAll('[data-id]').forEach(b=>b.onclick=intento(async()=>{if(!confirm('¿Quitar esta foto del álbum?'))return;await escribir('fotos?id=eq.'+b.dataset.id,'DELETE');await fotos();aviso('Foto quitada','ok')}))}
 
+/* ---------- entrada ---------- */
 const VISTAS={dias,cartas,actividad,fotos};
-function ir(n){document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===n?'on':'');$('v').innerHTML='<p>Cargando...</p>';intento(VISTAS[n])()}
-function login(m=''){$('nav').hidden=true;$('v').innerHTML='<form id="f"><label>Tu correo<input id="u" type="email" required></label><label>Clave<input id="c" type="password" required></label><p>'+esc(m)+'</p><button class="p">Entrar</button></form>';
+function ir(n){document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===n?'on':'');pinta('<p class="ayuda">Cargando...</p>');intento(VISTAS[n])()}
+function login(m=''){$('nav').hidden=true;pinta('<form id="f"><h2>Entrar al panel</h2><p class="ayuda">Solo para vos</p><label class="f">Tu correo<input id="u" type="email" autocapitalize="none" autocomplete="username" required></label><label class="f">Clave<input id="c" type="password" autocomplete="current-password" required></label><p class="ayuda" role="alert" style="color:#b0233f">'+esc(m)+'</p><button class="btn p">Entrar</button></form>');
  $('f').onsubmit=async e=>{e.preventDefault();try{await auth('password',{email:val('u'),password:$('c').value});entrar()}catch(x){login(x.message)}}}
 async function entrar(){try{const r=await api('/rest/v1/roles?select=rol');if(r[0]?.rol!=='admin')return login('Este panel es solo para el admin');$('nav').hidden=false;ir('dias')}catch(e){login('Entrá de nuevo')}}
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ir(b.dataset.v));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(salir()){sucio=false;ir(b.dataset.v)}});
+const falta=Math.ceil((Date.parse('2027-01-01T00:00:00-06:00')-Date.now())/36e5);
+$('hoy').textContent=falta>0?'Faltan '+falta+' horas para el primer vuelo':'Hoy es '+fechaC(hoySV());
 S?entrar():login();

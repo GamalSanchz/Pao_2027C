@@ -1,4 +1,4 @@
-const C='salidas-v1';
+const C='salidas-v5';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 // solo archivos propios: primero la red, si no hay, la copia
