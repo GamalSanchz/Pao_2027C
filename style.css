@@ -209,3 +209,18 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 @media (hover:hover) and (pointer:fine){.g button:not(.lock):hover,.vents button:hover{transform:translateY(-3px)}.tag:hover{transform:translateX(5px)}.pase:hover{transform:translateY(-3px)}}
 .cerrar-s{display:block;margin:22px auto 0;padding:10px 16px;font-size:13px;color:var(--cielo);text-decoration:underline}
 @media (min-width:880px){#v1>.cerrar-s{justify-self:start;margin:12px 0 0}}
+
+.alb img{object-position:center 30%}
+.alb .marco{position:relative}
+.alb .mas{position:absolute;right:6px;bottom:6px;background:#0b1540e0;color:#fff;font-size:11px;font-weight:700;padding:5px 9px;border-radius:20px}
+.alb .pend{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:2px dashed #9aa3bd;border-radius:6px;color:#6b7490;font-size:12px;font-weight:700}
+.alb .sumar{display:block;margin-top:6px;padding:4px 0;font-size:11px;font-weight:700;color:#1f3a8a;cursor:pointer}
+.visor{position:relative;margin-top:14px;background:#0b1540;border-radius:14px;overflow:hidden}
+.visor #gi{display:block;width:100%;height:58dvh;object-fit:contain}
+.visor .fl{position:absolute;top:50%;margin-top:-22px;width:44px;height:44px;border-radius:50%;background:#fffd;color:#0b1540;font-size:26px;line-height:1}
+.visor .izq{left:8px}.visor .der{right:8px}
+.visor span{position:absolute;right:10px;top:10px;background:#000a;color:#fff;font-size:12px;padding:3px 9px;border-radius:20px}
+.tira{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.tira button{flex:none;width:58px;height:58px;padding:0;border-radius:8px;overflow:hidden;border:3px solid transparent;opacity:.6}
+.tira button.on{border-color:#ffcd00;opacity:1}
+.tira img{width:100%;height:100%;object-fit:cover;display:block}

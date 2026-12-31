@@ -113,17 +113,29 @@ let esperando=false;setInterval(()=>{if(!est||$('v2').hidden)return;const f=falt
 /* ---------- album ---------- */
 const fecha=f=>new Date(f+'T12:00').toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric'});
 async function cargarFotos(){const L=await tabla('fotos?select=*&order=fecha.asc,id.asc');
- if(L.length){const s=await api('/storage/v1/object/sign/fotos',{method:'POST',body:JSON.stringify({expiresIn:86400,paths:L.filter(f=>f.ruta).map(f=>f.ruta)})});L.forEach(f=>{const x=s.find(y=>y.path===f.ruta);f.src=x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:''})}
+ const P=L.filter(f=>f.ruta).map(f=>f.ruta);
+ if(P.length){const s=await api('/storage/v1/object/sign/fotos',{method:'POST',body:JSON.stringify({expiresIn:86400,paths:P})});L.forEach(f=>{const x=s.find(y=>y.path===f.ruta);f.src=x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:''})}
  FOTOS=L;const n=$('nos');n.innerHTML=L.length?'':'<div class="vacio">'+ico('<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1.500-2h5L16 6"/>')+'Todavía no hay fotos aquí, la primera puede ser la de hoy</div>';
- L.forEach(f=>{const e=document.createElement('figure'),cu=f.etiqueta||fecha(f.fecha),img=f.ruta?'<img src="'+f.src+'" alt="" loading="lazy">':'<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:2px dashed #9aa3bd;border-radius:6px;color:#6b7490;font-size:12px;font-weight:700">Foto pendiente</div>';
-  e.innerHTML=img+'<b>'+esc(cu)+'</b><figcaption>'+esc(f.frase||'')+'</figcaption>'+(f.fecha<'2099'?'<label style="display:block;margin-top:6px;font-size:11px;font-weight:700;color:#1f3a8a;cursor:pointer">+ otro de este día<input type="file" accept="image/*" hidden></label>':'');
-  const l=e.querySelector('label');if(l){l.onclick=ev=>ev.stopPropagation();l.lastChild.onchange=ev=>{const a=ev.target.files[0];if(a)nuevoRecuerdo(a,f.fecha);ev.target.value=''}}
-  if(f.ruta)e.onclick=()=>show(hoja('Recuerdo',cu,'<img class="foto" alt="" src="'+f.src+'"><p class="txt" style="text-align:center">'+esc(f.frase||'')+'</p>'));n.append(e)})}
+ grupos_().forEach(g=>{const e=document.createElement('figure'),m=g.fotos[0];
+  e.innerHTML=(m?'<div class="marco"><img src="'+m.src+'" alt="" loading="lazy">'+(g.fotos.length>1?'<span class="mas">Ver más ('+g.fotos.length+')</span>':'')+'</div>':'<div class="pend">Foto pendiente</div>')+'<b>'+esc(g.cu)+'</b><figcaption>'+esc(g.frase)+'</figcaption>'+(g.fecha<'2099'?'<label class="sumar">+ más fotos de este día<input type="file" accept="image/*" multiple hidden></label>':'');
+  const l=e.querySelector('label');if(l){l.onclick=ev=>ev.stopPropagation();l.lastChild.onchange=ev=>{const a=[...ev.target.files];if(a.length)nuevoRecuerdo(a,g.fecha);ev.target.value=''}}
+  if(m)e.onclick=()=>galeria(g,0);n.append(e)})}
+// un recuerdo por fecha, la primera foto es la principal
+function grupos_(){const G=new Map();FOTOS.forEach(f=>{let g=G.get(f.fecha);if(!g)G.set(f.fecha,g={fecha:f.fecha,cu:'',frase:'',fotos:[]});g.cu=g.cu||f.etiqueta||'';g.frase=g.frase||f.frase||'';if(f.ruta)g.fotos.push(f)});
+ return [...G.values()].map(g=>(g.cu=g.cu||fecha(g.fecha),g))}
+function galeria(g,k){const F=g.fotos,uno=F.length<2;
+ show(hoja('Recuerdo',g.cu,'<div class="visor"><img id="gi" alt="">'+(uno?'':'<button class="fl izq" aria-label="Foto anterior">‹</button><button class="fl der" aria-label="Foto siguiente">›</button><span id="gn"></span>')+'</div><p class="txt" id="gf" style="text-align:center"></p>'+(uno?'':'<div class="tira">'+F.map((f,i)=>'<button data-i="'+i+'" aria-label="Foto '+(i+1)+'"><img alt="" src="'+f.src+'"></button>').join('')+'</div>')));
+ const v=$('gi').parentNode,pon=i=>{k=(i+F.length)%F.length;$('gi').src=F[k].src;$('gf').textContent=F[k].frase||g.frase;if(uno)return;$('gn').textContent=(k+1)+' de '+F.length;$('a').querySelectorAll('.tira button').forEach((b,j)=>b.className=j===k?'on':'')};
+ if(!uno){v.querySelector('.izq').onclick=()=>pon(k-1);v.querySelector('.der').onclick=()=>pon(k+1);$('a').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>pon(+b.dataset.i));
+  let x0=null;v.ontouchstart=e=>x0=e.touches[0].clientX;v.ontouchend=e=>{const d=e.changedTouches[0].clientX-x0;if(x0!==null&&Math.abs(d)>45)pon(k+(d<0?1:-1));x0=null}}
+ pon(k)}
 const reducir=f=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(ok,'image/jpeg',.8)};im.onerror=no;im.src=URL.createObjectURL(f)});
-async function subir(file,fecha,frase){try{const ruta=S.uid+'/'+Date.now()+'.jpg';await api('/storage/v1/object/fotos/'+ruta,{method:'POST',body:await reducir(file),headers:{'Content-Type':'image/jpeg'}});
- await api('/rest/v1/fotos',{method:'POST',body:JSON.stringify({fecha,frase,ruta})});await anotar('foto',frase);await cargarFotos();return true}catch(e){toast('No se pudo subir la foto, probá otra vez');return false}}
-function nuevoRecuerdo(file,dia_){const u=URL.createObjectURL(file);show(hoja('Álbum','Nuevo recuerdo','<img class="foto" alt="Vista previa" style="max-height:260px;object-fit:cover" src="'+u+'"><label class="campo">Fecha<input id="fd" type="date" value="'+(dia_||hoySV())+'"></label><label class="campo">Frase<input id="ft" maxlength="80" placeholder="Ese día que..."></label><button class="b f" id="ok">Guardar recuerdo</button>'));
- $('ok').onclick=async()=>{const b=$('ok');b.disabled=true;b.textContent='Subiendo...';if(await subir(file,$('fd').value||hoySV(),$('ft').value)){close_();toast('Recuerdo guardado')}else{b.disabled=false;b.textContent='Guardar recuerdo'}}}
+async function subir(file,fecha,frase,callado){try{const ruta=S.uid+'/'+Date.now()+'.jpg';await api('/storage/v1/object/fotos/'+ruta,{method:'POST',body:await reducir(file),headers:{'Content-Type':'image/jpeg'}});
+ await api('/rest/v1/fotos',{method:'POST',body:JSON.stringify({fecha,frase,ruta})});if(!callado)await anotar('foto',frase);await cargarFotos();return true}catch(e){toast('No se pudo subir la foto, probá otra vez');return false}}
+function nuevoRecuerdo(files,dia_){const cola=[...files],n=cola.length,u=URL.createObjectURL(cola[0]);show(hoja('Álbum',n>1?n+' fotos':'Nuevo recuerdo','<img class="foto" alt="Vista previa" style="max-height:260px;object-fit:contain" src="'+u+'"><label class="campo">Fecha<input id="fd" type="date" value="'+(dia_||hoySV())+'"></label><label class="campo">Frase<input id="ft" maxlength="80" placeholder="Ese día que..."></label><button class="b f" id="ok">Guardar recuerdo</button>'));
+ $('ok').onclick=async()=>{const b=$('ok'),d=$('fd').value||hoySV(),t=$('ft').value;b.disabled=true;
+  while(cola.length){b.textContent='Subiendo '+(n-cola.length+1)+' de '+n+'...';if(!await subir(cola[0],d,cola.length===n?t:'',cola.length!==n)){b.disabled=false;b.textContent='Guardar recuerdo';return}cola.shift()}
+  close_();toast('Recuerdo guardado')}}
 
 /* ---------- pestañas ---------- */
 function tab(n){for(const i of [1,2,3]){$('v'+i).hidden=i!==n;$('n'+i).className=i===n?'on':''}
@@ -185,7 +197,7 @@ function nuevoDia(){if(cargado&&hoySV()!==cargado){cargado='';close_();entrar().
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();nuevoDia();if(S)ingreso()}});
 for(const i of [1,2,3])$('n'+i).onclick=()=>tab(i);
 $('ayuda').onclick=()=>tour();$('fuera').onclick=()=>{if(confirm('¿Cerrar sesión? Vas a necesitar tu usuario y clave para volver')){try{localStorage.removeItem('sesion')}catch(e){}location.reload()}};$('cerrar').onclick=close_;$('o').onclick=e=>{if(e.target===$('o'))close_()};
-$('rec').onchange=e=>{const f=e.target.files[0];if(f)nuevoRecuerdo(f);e.target.value=''};
+$('rec').onchange=e=>{const a=[...e.target.files];if(a.length)nuevoRecuerdo(a);e.target.value=''};
 let instalador=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalador=e;const b=$('inst');if(b)b.hidden=false});
 const compartir='<svg viewBox="0 0 24 24"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
