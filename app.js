@@ -61,7 +61,7 @@ function calendar(anim){const g=$('g');g.innerHTML='<i></i>'.repeat(4);
 function pasaporte(){const got=new Set([...seen].filter(d=>d<31).map(d=>ORD[d-1]));let k=0;
  $('pp').innerHTML='<p>'+(got.size>=30||seen.has(31)?'Mensaje completo':'Cada destino te da una letra, llevás '+got.size+' de 30')+'</p><div class="words">'+MSJ.split(' ').map(w=>'<div>'+[...w].map(c=>{const i=k++;return '<i>'+(got.has(i)||seen.has(31)?c:'')+'</i>'}).join('')+'</div>').join('')+'</div>'}
 function openDay(d){const c=dia(d);if(!seen.has(d)){seen.add(d);anotar('dia',d);guardar('vistos'+S.uid,[...seen])}else unaVez('releer',d);calendar();fly(c,()=>boleto(d,c))}
-function boleto(d,c){const fs=FOTOS.filter(f=>f.fecha===c.fecha);
+function boleto(d,c){const fs=FOTOS.filter(f=>f.ruta&&f.fecha===c.fecha);
  show(hoja('Vuelo TA-'+nn(d),d+' de enero',ruta('SAL',c.codigo,'El Salvador',c.pais)
  +'<div class="destino"><img alt="Bandera de '+esc(c.pais)+'" src="'+BAND[d-1]+'"><span class="sello">SAL<b>'+nn(d)+'</b>ENE 27</span></div>'
  +'<div class="amor" lang="'+esc(c.lang)+'" dir="auto">'+esc(c.frase)+'</div><div class="flaps" id="fp"></div><p class="como">Así se dice en '+esc(c.idioma)+'</p>'
@@ -113,14 +113,16 @@ let esperando=false;setInterval(()=>{if(!est||$('v2').hidden)return;const f=falt
 /* ---------- album ---------- */
 const fecha=f=>new Date(f+'T12:00').toLocaleDateString('es-SV',{day:'numeric',month:'short',year:'numeric'});
 async function cargarFotos(){const L=await tabla('fotos?select=*&order=fecha.asc,id.asc');
- if(L.length){const s=await api('/storage/v1/object/sign/fotos',{method:'POST',body:JSON.stringify({expiresIn:86400,paths:L.map(f=>f.ruta)})});L.forEach(f=>{const x=s.find(y=>y.path===f.ruta);f.src=x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:''})}
+ if(L.length){const s=await api('/storage/v1/object/sign/fotos',{method:'POST',body:JSON.stringify({expiresIn:86400,paths:L.filter(f=>f.ruta).map(f=>f.ruta)})});L.forEach(f=>{const x=s.find(y=>y.path===f.ruta);f.src=x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:''})}
  FOTOS=L;const n=$('nos');n.innerHTML=L.length?'':'<div class="vacio">'+ico('<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="4"/><path d="M8 6l1.500-2h5L16 6"/>')+'Todavía no hay fotos aquí, la primera puede ser la de hoy</div>';
- L.forEach(f=>{const e=document.createElement('figure');e.innerHTML='<img src="'+f.src+'" alt="" loading="lazy"><b>'+esc(fecha(f.fecha))+'</b><figcaption>'+esc(f.frase)+'</figcaption>';
-  e.onclick=()=>show(hoja('Recuerdo',fecha(f.fecha),'<img class="foto" alt="" src="'+f.src+'"><p class="txt" style="text-align:center">'+esc(f.frase)+'</p>'));n.append(e)})}
+ L.forEach(f=>{const e=document.createElement('figure'),cu=f.etiqueta||fecha(f.fecha),img=f.ruta?'<img src="'+f.src+'" alt="" loading="lazy">':'<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:2px dashed #9aa3bd;border-radius:6px;color:#6b7490;font-size:12px;font-weight:700">Foto pendiente</div>';
+  e.innerHTML=img+'<b>'+esc(cu)+'</b><figcaption>'+esc(f.frase||'')+'</figcaption>'+(f.fecha<'2099'?'<label style="display:block;margin-top:6px;font-size:11px;font-weight:700;color:#1f3a8a;cursor:pointer">+ otro de este día<input type="file" accept="image/*" hidden></label>':'');
+  const l=e.querySelector('label');if(l){l.onclick=ev=>ev.stopPropagation();l.lastChild.onchange=ev=>{const a=ev.target.files[0];if(a)nuevoRecuerdo(a,f.fecha);ev.target.value=''}}
+  if(f.ruta)e.onclick=()=>show(hoja('Recuerdo',cu,'<img class="foto" alt="" src="'+f.src+'"><p class="txt" style="text-align:center">'+esc(f.frase||'')+'</p>'));n.append(e)})}
 const reducir=f=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(ok,'image/jpeg',.8)};im.onerror=no;im.src=URL.createObjectURL(f)});
 async function subir(file,fecha,frase){try{const ruta=S.uid+'/'+Date.now()+'.jpg';await api('/storage/v1/object/fotos/'+ruta,{method:'POST',body:await reducir(file),headers:{'Content-Type':'image/jpeg'}});
  await api('/rest/v1/fotos',{method:'POST',body:JSON.stringify({fecha,frase,ruta})});await anotar('foto',frase);await cargarFotos();return true}catch(e){toast('No se pudo subir la foto, probá otra vez');return false}}
-function nuevoRecuerdo(file){const u=URL.createObjectURL(file);show(hoja('Álbum','Nuevo recuerdo','<img class="foto" alt="Vista previa" style="max-height:260px;object-fit:cover" src="'+u+'"><label class="campo">Fecha<input id="fd" type="date" value="'+hoySV()+'"></label><label class="campo">Frase<input id="ft" maxlength="80" placeholder="Ese día que..."></label><button class="b f" id="ok">Guardar recuerdo</button>'));
+function nuevoRecuerdo(file,dia_){const u=URL.createObjectURL(file);show(hoja('Álbum','Nuevo recuerdo','<img class="foto" alt="Vista previa" style="max-height:260px;object-fit:cover" src="'+u+'"><label class="campo">Fecha<input id="fd" type="date" value="'+(dia_||hoySV())+'"></label><label class="campo">Frase<input id="ft" maxlength="80" placeholder="Ese día que..."></label><button class="b f" id="ok">Guardar recuerdo</button>'));
  $('ok').onclick=async()=>{const b=$('ok');b.disabled=true;b.textContent='Subiendo...';if(await subir(file,$('fd').value||hoySV(),$('ft').value)){close_();toast('Recuerdo guardado')}else{b.disabled=false;b.textContent='Guardar recuerdo'}}}
 
 /* ---------- pestañas ---------- */
@@ -152,8 +154,8 @@ function tour(fin){if($('guia'))return;close_();const g=document.createElement('
 
 /* ---------- entrada ---------- */
 const pre=h=>{$('pre').hidden=false;$('pre').innerHTML=h};
-function login(msg=''){pre('<form class="letter" id="fl"><div class="aereo"></div><div class="in">'+plane('class="avion-login"')+'<h2>Abordaje</h2><p class="av" style="margin-top:4px">Este viaje tiene una sola pasajera</p><label class="campo">Usuario<input id="u" type="email" autocapitalize="none" autocorrect="off" autocomplete="username" required></label><label class="campo">Clave<input id="p" type="password" autocomplete="current-password" required></label><p class="error" id="er" role="alert">'+esc(msg)+'</p><button class="b f">Entrar</button></div></form>');
- $('fl').onsubmit=async e=>{e.preventDefault();$('er').textContent='Revisando tu boleto...';try{await auth('password',{email:$('u').value.trim(),password:$('p').value});await entrar()}catch(x){$('er').textContent=x.status===400?'Usuario o clave no coinciden':'No hay conexión, probá otra vez'}}}
+function login(msg=''){pre('<form class="letter" id="fl"><div class="aereo"></div><div class="in">'+plane('class="avion-login"')+'<h2>Abordaje</h2><p class="av" style="margin-top:4px">Este viaje tiene una sola pasajera</p><label class="campo">Usuario<input id="u" type="text" autocapitalize="none" autocorrect="off" autocomplete="username" required></label><label class="campo">Clave<input id="p" type="password" autocomplete="current-password" required></label><p class="error" id="er" role="alert">'+esc(msg)+'</p><button class="b f">Entrar</button></div></form>');
+ $('fl').onsubmit=async e=>{e.preventDefault();$('er').textContent='Revisando tu boleto...';try{await auth('password',{email:((v=>v.includes('@')?v:v+'@calendar.com')($('u').value.trim().toLowerCase())),password:$('p').value});await entrar()}catch(x){$('er').textContent=x.status===400?'Usuario o clave no coinciden':'No hay conexión, probá otra vez'}}}
 let reg;
 function contador(){clearInterval(reg);pre('<div class="wait"><h2>Tu primer vuelo sale en</h2><div id="cu"></div><div class="pista">'+plane()+'</div><p class="rule">Todavía no se puede abordar, esperá a que sea año nuevo...</p></div>');
  const run=()=>{const r=META-Date.now();if(r<=0){clearInterval(reg);entrar();return}const s=Math.floor(r/1000);$('cu').innerHTML=[[s/86400,'días'],[s/3600%24,'horas'],[s/60%60,'min'],[s%60,'seg']].map(([v,n])=>'<div>'+nn(Math.floor(v)).split('').map(c=>'<i>'+c+'</i>').join('')+'<span>'+n+'</span></div>').join('')};

@@ -73,3 +73,6 @@ details{background:#fff;border-radius:12px;padding:0 14px;margin-bottom:12px}sum
  #f{max-width:380px;margin:auto}
 }
 @media (hover:hover) and (pointer:fine){.fila:hover,.dias button:hover,.barra button:not(:disabled):hover,.chips button:not(.on):hover{box-shadow:0 0 0 2px #0a154055}.btn:hover{filter:brightness(1.12)}}
+.ac{display:flex;gap:8px;align-items:center}header button{color:#fff;font-size:13px;border:1.5px solid #ffffff55;border-radius:20px;padding:7px 13px}
+
+.fotos figure{min-width:0}.fotos input:not([type=file]){width:100%;min-width:0;margin-top:6px;font-size:16px;padding:6px 8px}.fotos .mini{display:block;margin-top:6px;padding:7px;border-radius:8px;background:#ffcd00;color:#0b1e5b;font-weight:700;font-size:13px;text-align:center;cursor:pointer}.fotos button{margin-top:6px}.fotos .pend{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:2px dashed #c3c9da;border-radius:10px;color:#6b7490;font-weight:700;font-size:13px}

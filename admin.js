@@ -88,14 +88,18 @@ function feed(){const T={ingreso:'Entró desde',releer:'Volvió a leer',voz:'Esc
 
 /* ---------- fotos ---------- */
 const reducir=f=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(ok,'image/jpeg',.8)};im.onerror=()=>no(new Error('No pude leer esa imagen'));im.src=URL.createObjectURL(f)});
-async function fotos(){const L=await api('/rest/v1/fotos?select=*&order=fecha.desc');
- const s=L.length?await api('/storage/v1/object/sign/fotos',{method:'POST',body:JSON.stringify({expiresIn:3600,paths:L.map(f=>f.ruta)})}):[];
- pinta('<div><h2>Álbum de los dos</h2><p class="ayuda">Si la fecha es un día de enero, la foto también sale en ese destino</p>'+campo('fr','Frase del recuerdo','')+'<label class="f">Fecha<input type="date" id="fe" value="'+hoySV()+'"></label><label class="btn am">Elegir foto y subirla<input type="file" accept="image/*" id="ar" hidden></label>'
- +(L.length?'<div class="fotos">'+L.map(f=>{const x=s.find(y=>y.path===f.ruta);return '<figure><img alt="" src="'+(x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:'')+'"><b>'+esc(fechaC(f.fecha))+'</b>'+esc(f.frase)+'<br><button data-id="'+f.id+'">Quitar del álbum</button></figure>'}).join('')+'</div>':'<p class="vacio" style="margin-top:16px">Todavía no hay fotos</p>')+'</div>');
- $('ar').onchange=intento(async()=>{const f=$('ar').files[0];if(!f)return;aviso('Subiendo...');const ruta=S.uid+'/'+Date.now()+'.jpg';
-  await api('/storage/v1/object/fotos/'+ruta,{method:'POST',body:await reducir(f),headers:{'Content-Type':'image/jpeg'}});
-  await escribir('fotos','POST',{fecha:$('fe').value||hoySV(),frase:val('fr'),ruta});await fotos();aviso('Foto subida','ok')});
- $('v').querySelectorAll('[data-id]').forEach(b=>b.onclick=intento(async()=>{if(!confirm('¿Quitar esta foto del álbum?'))return;await escribir('fotos?id=eq.'+b.dataset.id,'DELETE');await fotos();aviso('Foto quitada','ok')}))}
+async function fotos(){const L=await api('/rest/v1/fotos?select=*&order=fecha.asc,id.asc');
+ const P=L.filter(f=>f.ruta).map(f=>f.ruta),s=P.length?await api('/storage/v1/object/sign/fotos',{method:'POST',body:JSON.stringify({expiresIn:3600,paths:P})}):[];
+ const src=f=>{const x=s.find(y=>y.path===f.ruta);return x&&x.signedURL?URL_+'/storage/v1'+x.signedURL:''};
+ pinta('<div><h2>Recuerdos</h2><p class="ayuda">Los cambios de frase y fecha se guardan solos. Si la fecha es un día de enero, la foto también sale en ese destino</p>'+campo('fr','Frase del recuerdo nuevo','')+'<label class="f">Fecha<input type="date" id="fe" value="'+hoySV()+'"></label><label class="btn am">Elegir foto y agregar<input type="file" accept="image/*" id="ar" hidden></label>'
+ +(L.length?'<div class="fotos">'+L.map(f=>'<figure data-id="'+f.id+'">'+(f.ruta?'<img alt="" src="'+src(f)+'">':'<div class="pend">Foto pendiente</div>')+(f.etiqueta?'<b>'+esc(f.etiqueta)+'</b>':'')+'<input data-k="frase" aria-label="Frase" value="'+esc(f.frase||'')+'"><input data-k="fecha" aria-label="Fecha" type="date" value="'+f.fecha+'"><label class="mini">'+(f.ruta?'Cambiar foto':'Poner foto')+'<input type="file" accept="image/*" data-a="poner" hidden></label>'+(f.fecha<'2099'?'<label class="mini">+ otro de este día<input type="file" accept="image/*" data-a="otro" hidden></label>':'')+'<button data-a="quitar">Quitar</button></figure>').join('')+'</div>':'<p class="vacio" style="margin-top:16px">Todavía no hay recuerdos</p>')+'</div>');
+ const subirA=async a=>{aviso('Subiendo...');const ruta=S.uid+'/'+Date.now()+'.jpg';await api('/storage/v1/object/fotos/'+ruta,{method:'POST',body:await reducir(a),headers:{'Content-Type':'image/jpeg'}});return ruta};
+ $('ar').onchange=intento(async()=>{const a=$('ar').files[0];if(!a)return;const ruta=await subirA(a);await escribir('fotos','POST',{fecha:$('fe').value||hoySV(),frase:val('fr'),ruta});await fotos();aviso('Recuerdo agregado','ok')});
+ $('v').querySelectorAll('figure[data-id]').forEach(g=>{const f=L.find(x=>x.id==g.dataset.id);
+  g.querySelectorAll('[data-k]').forEach(i=>i.onchange=intento(async()=>{if(i.dataset.k==='fecha'&&!i.value)return;await escribir('fotos?id=eq.'+f.id,'PATCH',{[i.dataset.k]:i.value});f[i.dataset.k]=i.value;aviso('Guardado','ok')}));
+  g.querySelectorAll('input[type=file]').forEach(i=>i.onchange=intento(async()=>{const a=i.files[0];if(!a)return;const ruta=await subirA(a);
+   if(i.dataset.a==='poner')await escribir('fotos?id=eq.'+f.id,'PATCH',{ruta});else await escribir('fotos','POST',{fecha:f.fecha,frase:'',ruta});await fotos();aviso('Foto guardada','ok')}));
+  g.querySelector('button').onclick=intento(async()=>{if(!confirm('¿Quitar este recuerdo del álbum?'))return;await escribir('fotos?id=eq.'+f.id,'DELETE');await fotos();aviso('Recuerdo quitado','ok')})})}
 
 /* ---------- entrada ---------- */
 const VISTAS={dias,cartas,actividad,fotos};
