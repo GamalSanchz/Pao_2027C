@@ -52,9 +52,17 @@ const cargarCartas=async()=>ANIMOS=await api('/rest/v1/animos?select=*&order=ord
 async function cartas(){await cargarCartas();lista()}
 const grupos=()=>[...new Set(ANIMOS.map(a=>a.grupo))];
 function lista(){sucio=false;
- pinta('<div class="lista"><h2>Cartas de "¿Cómo estás?"</h2><p class="ayuda">Cada carta puede tener varios mensajes, se van turnando</p><button class="btn am" id="nueva">+ Carta nueva</button>'
+ pinta('<div class="lista"><h2>Cartas de "¿Cómo estás?"</h2><p class="ayuda">Cada carta puede tener varios mensajes, se van turnando</p><button class="fila" id="anio"><span>Carta de Año Nuevo<small>La primera que ella lee</small></span><i>›</i></button><button class="btn am" id="nueva">+ Carta nueva</button>'
  +grupos().map(g=>'<p class="grupo">'+esc(g)+'</p>'+ANIMOS.filter(a=>a.grupo===g).map(a=>'<button class="fila" data-o="'+a.orden+'"><span>'+esc(a.titulo)+'<small>'+a.textos.length+(a.textos.length===1?' mensaje':' mensajes')+(a.libre?', siempre abierta':'')+'</small></span><i>›</i></button>').join('')).join('')+'</div>');
- $('nueva').onclick=()=>editorCarta(null);$('v').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>editorCarta(ANIMOS.find(a=>a.orden===+b.dataset.o)))}
+ $('nueva').onclick=()=>editorCarta(null);$('anio').onclick=intento(editorAnio);$('v').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>editorCarta(ANIMOS.find(a=>a.orden===+b.dataset.o)))}
+async function editorAnio(){let L;try{L=await api('/rest/v1/textos?select=*')}catch(e){return aviso('Primero corré carta.sql en Supabase','mal')}
+ const T={};L.forEach(x=>T[x.clave]=x.valor);
+ pinta('<div><div class="barra"><button id="vol">‹ Cartas</button><b>Carta de Año Nuevo</b><span></span></div><p class="ayuda">Dejá una línea en blanco para separar párrafos. La firma y el aviso de abajo se ponen solos</p>'
+ +campo('ct','Título',T.carta_titulo||'Feliz año, bonita...')+campo('cc','Carta',T.carta||'',16)+pie('Guardar carta','')+'</div>');
+ marcar(false);['ct','cc'].forEach(i=>$(i).oninput=()=>marcar(true));$('vol').onclick=()=>{if(salir())lista()};
+ $('g').onclick=intento(async()=>{if(!val('ct')||!val('cc'))return aviso('Falta el título o la carta','mal');
+  const r=await api('/rest/v1/textos',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify([{clave:'carta_titulo',valor:val('ct')},{clave:'carta',valor:val('cc')}])});
+  if(!r||!r.length)return aviso('No se guardó','mal');marcar(false);aviso('Carta guardada','ok')})}
 function editorCarta(a){const nueva=!a;a=a||{grupo:grupos()[0]||'CIELO DESPEJADO',titulo:'',textos:[''],libre:false};
  pinta('<div><div class="barra"><button id="vol">‹ Cartas</button><b>'+(nueva?'Carta nueva':'Editar carta')+'</b><span></span></div>'
  +campo('ti','Título que ella ve',a.titulo)+'<label class="f">Sección<select id="gr">'+(grupos().length?grupos():[a.grupo]).map(g=>'<option'+(g===a.grupo?' selected':'')+'>'+esc(g)+'</option>').join('')+'</select></label>'
