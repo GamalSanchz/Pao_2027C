@@ -181,7 +181,7 @@ tick();setInterval(()=>{tick();nuevoDia()},5000);
 function nuevoDia(){if(cargado&&hoySV()!==cargado){cargado='';close_();entrar().catch(()=>{cargado='x'})}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();nuevoDia();if(S)ingreso()}});
 for(const i of [1,2,3])$('n'+i).onclick=()=>tab(i);
-$('ayuda').onclick=()=>tour();$('cerrar').onclick=close_;$('o').onclick=e=>{if(e.target===$('o'))close_()};
+$('ayuda').onclick=()=>tour();$('fuera').onclick=()=>{if(confirm('¿Cerrar sesión? Vas a necesitar tu usuario y clave para volver')){try{localStorage.removeItem('sesion')}catch(e){}location.reload()}};$('cerrar').onclick=close_;$('o').onclick=e=>{if(e.target===$('o'))close_()};
 $('rec').onchange=e=>{const f=e.target.files[0];if(f)nuevoRecuerdo(f);e.target.value=''};
 let instalador=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalador=e;const b=$('inst');if(b)b.hidden=false});

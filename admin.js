@@ -102,8 +102,9 @@ const VISTAS={dias,cartas,actividad,fotos};
 function ir(n){document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.v===n?'on':'');pinta('<p class="ayuda">Cargando...</p>');intento(VISTAS[n])()}
 function login(m=''){$('nav').hidden=true;pinta('<form id="f"><h2>Entrar al panel</h2><p class="ayuda">Solo para vos</p><label class="f">Tu correo<input id="u" type="email" autocapitalize="none" autocomplete="username" required></label><label class="f">Clave<input id="c" type="password" autocomplete="current-password" required></label><p class="ayuda" role="alert" style="color:#b0233f">'+esc(m)+'</p><button class="btn p">Entrar</button></form>');
  $('f').onsubmit=async e=>{e.preventDefault();try{await auth('password',{email:val('u'),password:$('c').value});entrar()}catch(x){login(x.message)}}}
-async function entrar(){try{const r=await api('/rest/v1/roles?select=rol');if(r[0]?.rol!=='admin')return login('Este panel es solo para el admin');$('nav').hidden=false;ir('dias')}catch(e){login('Entrá de nuevo')}}
+async function entrar(){try{const r=await api('/rest/v1/roles?select=rol');if(r[0]?.rol!=='admin')return login('Este panel es solo para el admin');$('nav').hidden=false;$('fuera').hidden=false;ir('dias')}catch(e){login('Entrá de nuevo')}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{if(salir()){sucio=false;ir(b.dataset.v)}});
 const falta=Math.ceil((Date.parse('2027-01-01T00:00:00-06:00')-Date.now())/36e5);
 $('hoy').textContent=falta>0?'Faltan '+falta+' horas para el primer vuelo':'Hoy es '+fechaC(hoySV());
 S?entrar():login();
+$('fuera').onclick=()=>{if(salir()&&confirm('¿Cerrar sesión?')){sucio=false;try{localStorage.removeItem('sesion')}catch(e){}location.reload()}};
