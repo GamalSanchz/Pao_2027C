@@ -33,6 +33,7 @@ const unaVez=(tipo,detalle)=>{const k=tipo+detalle+hoySV();if(vistas.has(k))retu
 const later=(f,ms)=>timers.push(setTimeout(f,ms));
 function toast(t){$('av').textContent=t;$('av').className='ver';clearTimeout(toast.t);toast.t=setTimeout(()=>$('av').className='',2600)}
 function show(h){timers.forEach(clearTimeout);timers=[];$('a').innerHTML=h;document.querySelectorAll('.cuerpo>*').forEach((x,i)=>x.style.setProperty('--i',Math.min(i,8)));$('o').classList.add('on');$('a').scrollTop=0;document.body.style.overflow='hidden'}
+if(window.speechSynthesis)speechSynthesis.getVoices();
 function close_(){timers.forEach(clearTimeout);timers=[];$('o').classList.remove('on');document.body.style.overflow='';if(window.speechSynthesis)speechSynthesis.cancel()}
 const hoja=(izq,der,cuerpo)=>'<div class="top"><span>'+esc(izq)+'</span><span>'+esc(der)+'</span></div><div class="cuerpo">'+cuerpo+'</div>';
 const PL='M21 16v-2l-8-5V3.500a1.500 1.500 0 0 0-3 0V9l-8 5v2l8-2.500V19l-2 1.500V22l3.500-1 3.500 1v-1.500L13 19v-5.500z';
@@ -71,9 +72,15 @@ function boleto(d,c){const fs=FOTOS.filter(f=>f.ruta&&f.fecha===c.fecha);
  +fs.map(f=>'<div><img class="foto" alt="" src="'+f.src+'"><p class="como">'+esc(f.frase)+'</p></div>').join('')
  +(d<31?'<div class="letra"><span>Tu letra para el pasaporte</span><i>'+SL[ORD[d-1]]+'</i></div>':'<div class="final"><b>BOLETO FINAL</b><p>Ya juntaste todas las letras... y este último boleto va sin fecha y sin destino, es solo una invitación, cuando tengás ganas lo platicamos y vemos a dónde, sin apuro, que con ir con vos ya estoy bien jajaja</p></div>')));
  (c.pronun||'').toUpperCase().split(' ').forEach((w,k)=>{const row=document.createElement('div');$('fp').append(row);[...w].forEach((ch,i)=>{const e=document.createElement('i');row.append(e);flap(e,ch,300+k*220+i*50)})});
- $('say').onclick=async()=>{const b=$('say'),off=()=>b.classList.remove('sonando');b.classList.add('sonando');unaVez('voz',d);
-  try{const au=new Audio('audio/'+nn(d)+'.mp3');au.onended=off;await au.play()}catch(e){
-   if(!window.speechSynthesis){off();return toast('Este cel no puede leerlo')}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(c.frase);u.lang=c.lang;u.rate=.8;u.onend=u.onerror=off;speechSynthesis.speak(u)}}}
+ $('say').onclick=()=>{const b=$('say'),off=()=>b.classList.remove('sonando'),ss=window.speechSynthesis;unaVez('voz',d);
+  if(!ss)return toast('Este cel no puede leerlo');
+  // en iPhone speak() tiene que ir directo en el toque, sin esperar nada antes
+  const u=new SpeechSynthesisUtterance(c.frase),base=c.lang.slice(0,2).toLowerCase();
+  const v=ss.getVoices().filter(v=>v.lang.slice(0,2).toLowerCase()===base);u.lang=c.lang;u.rate=.8;u.volume=1;
+  const igual=v.find(x=>x.lang.replace('_','-').toLowerCase()===c.lang.toLowerCase())||v[0];if(igual)u.voice=igual;
+  let sono=false;b.classList.add('sonando');u.onstart=()=>{sono=true};u.onend=off;u.onerror=off;
+  ss.cancel();ss.resume();ss.speak(u);b.u=u;
+  setTimeout(()=>{if(!sono&&b.isConnected){off();toast('No sonó: quitá el modo silencio, subí el volumen y tocá otra vez')}},2500)}}
 
 /* ---------- como estas ---------- */
 const ESPERA=4*3600e3,MAXDIA=3;let est;
@@ -170,11 +177,11 @@ function login(msg=''){pre('<form class="letter" id="fl"><div class="aereo"></di
  $('fl').onsubmit=async e=>{e.preventDefault();$('er').textContent='Revisando tu boleto...';try{await auth('password',{email:((v=>v.includes('@')?v:v+'@calendar.com')($('u').value.trim().toLowerCase())),password:$('p').value});await entrar()}catch(x){$('er').textContent=x.status===400?'Usuario o clave no coinciden':'No hay conexión, probá otra vez'}}}
 let reg;
 function contador(){clearInterval(reg);pre('<div class="wait"><h2>Tu primer vuelo sale en</h2><div id="cu"></div><div class="pista">'+plane()+'</div><p class="rule">Todavía no se puede abordar, esperá a que sea año nuevo...</p></div>');
- const run=()=>{const r=META-Date.now();if(r<=0){clearInterval(reg);entrar();return}const s=Math.floor(r/1000);$('cu').innerHTML=[[s/86400,'días'],[s/3600%24,'horas'],[s/60%60,'min'],[s%60,'seg']].map(([v,n])=>'<div>'+nn(Math.floor(v)).split('').map(c=>'<i>'+c+'</i>').join('')+'<span>'+n+'</span></div>').join('')};
+ const run=()=>{const r=META-Date.now();if(r<=0){clearInterval(reg);const ir=()=>entrar().catch(()=>setTimeout(ir,3000));ir();return}const s=Math.floor(r/1000);$('cu').innerHTML=[[s/86400,'días'],[s/3600%24,'horas'],[s/60%60,'min'],[s%60,'seg']].map(([v,n])=>'<div>'+nn(Math.floor(v)).split('').map(c=>'<i>'+c+'</i>').join('')+'<span>'+n+'</span></div>').join('')};
  reg=setInterval(run,1000);run()}
 async function carta(){let T={};try{(await tabla('textos?select=clave,valor')).forEach(x=>T[x.clave]=x.valor)}catch(e){}
  const titulo=T.carta_titulo?esc(T.carta_titulo):'Feliz año, bonita...',cuerpo=T.carta?T.carta.split(/\n\s*\n/).map(p=>'<p>'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>').join(''):null;pre('<div class="letter"><div class="aereo"></div><div class="in"><h2>'+titulo+'</h2>'+(cuerpo||'<p>Antes de que despegue el primer vuelo quiero dejarte unos deseos, que este año te trate con cariño, que lo que andás buscando se te vaya dando, que en tu casa y con tu gente haya más ratos tranquilos que pleitos, que te riás mucho, de preferencia conmigo jajaja</p><p>Deseo que te veás como yo te veo, que no se te olvide lo que valés cuando te salga un día feo, y que si algo pesa me lo contés, no tenés que poder sola</p><p>Y yo, pues quiero seguir aquí, conociéndote, así que te armé un viaje, un destino por día, subí que ya estamos abordando</p>')+'<p class="firma">Gamaliel</p><p class="av">Ojo, cuándo entrás y desde qué tipo de cel, lo que abrís, lo que tocás aquí y las fotos que subás queda guardado y a Gamaliel le llega el aviso</p><button class="b f" id="go">Abordar mi primer vuelo</button></div></div>');
- $('go').onclick=()=>{guardar('carta'+S.uid,1);listo();tour(()=>{if(dia(1))openDay(1)})}}
+ $('go').onclick=()=>{guardar('carta2'+S.uid,1);listo();if(!leerL('guia'+S.uid))tour(()=>{if(dia(1))openDay(1)})}}
 function listo(){$('pre').hidden=true;tab(1);calendar(true)}
 let cargado='';
 async function entrar(){const r=await tabla('roles?select=rol');rol=r[0]&&r[0].rol;if(!rol){S=null;guardar('sesion',null);return login('Este usuario no tiene boleto')}
@@ -185,7 +192,7 @@ async function entrar(){const r=await tabla('roles?select=rol');rol=r[0]&&r[0].r
  const ev=await tabla('eventos?select=detalle&tipo=eq.dia&user_id=eq.'+S.uid);seen=new Set([...(leerL('vistos'+S.uid)||[]),...ev.map(e=>+e.detalle)]);
  await cargarFotos().catch(()=>{});
  if(rol==='admin'){$('adm').hidden=false;$('adm').onclick=()=>location.href='admin.html'}
- if(rol==='ella'&&!leerL('carta'+S.uid)&&!seen.size)return carta();listo();if(rol==='ella'&&!leerL('guia'+S.uid))tour()}
+ if(rol==='ella'&&!leerL('carta2'+S.uid))return carta();listo();if(rol==='ella'&&!leerL('guia'+S.uid))tour()}
 
 const tick=()=>{$('ck').textContent=new Date().toLocaleTimeString('es-SV',{hour:'2-digit',minute:'2-digit',hour12:false});
  // cuenta regresiva al siguiente destino (medianoche de El Salvador)
@@ -196,7 +203,7 @@ tick();setInterval(()=>{tick();nuevoDia()},5000);
 function nuevoDia(){if(cargado&&hoySV()!==cargado){cargado='';close_();entrar().catch(()=>{cargado='x'})}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();nuevoDia();if(S)ingreso()}});
 for(const i of [1,2,3])$('n'+i).onclick=()=>tab(i);
-$('ayuda').onclick=()=>tour();$('fuera').onclick=()=>{if(confirm('¿Cerrar sesión? Vas a necesitar tu usuario y clave para volver')){try{localStorage.removeItem('sesion')}catch(e){}location.reload()}};$('cerrar').onclick=close_;$('o').onclick=e=>{if(e.target===$('o'))close_()};
+$('ayuda').onclick=()=>tour();$('micarta').onclick=()=>carta();$('fuera').onclick=()=>{if(confirm('¿Cerrar sesión? Vas a necesitar tu usuario y clave para volver')){try{localStorage.removeItem('sesion')}catch(e){}location.reload()}};$('cerrar').onclick=close_;$('o').onclick=e=>{if(e.target===$('o'))close_()};
 $('rec').onchange=e=>{const a=[...e.target.files];if(a.length)nuevoRecuerdo(a);e.target.value=''};
 let instalador=null;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalador=e;const b=$('inst');if(b)b.hidden=false});
